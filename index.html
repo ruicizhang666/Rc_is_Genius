@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>冬日怪兽直播间 · AR Demo</title>
+<title>冬日小龙直播间 · AR Demo</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>❄️</text></svg>" />
 <style>
   :root { color-scheme: dark; --pink: #fe2c55; --cyan: #25f4ee; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -51,18 +52,18 @@
 <div class="hud hidden" id="hud"></div>
 <div class="guide hidden" id="guide">
   <div class="chip" data-k="shake">↔️ 摇头 · 甩掉积雪</div>
-  <div class="chip" data-k="roar">😮 张嘴吼 · 怪兽咆哮</div>
+  <div class="chip" data-k="roar">😮 张嘴 · 小龙龙吟</div>
   <div class="chip" data-k="blink">😉 眨眼 / 😁 笑 · 挂件模仿</div>
 </div>
 
 <div class="bar hidden" id="bar">
   <button id="btnSnow"><span class="tag">观众</span>❄️ 雪花</button>
   <button id="btnSleigh"><span class="tag">观众</span>🛷 雪橇</button>
-  <div class="vote" id="vote"><span id="voteText">粉丝投票：毛绒怪兽 0/30</span><div class="track"><div class="fill" id="voteFill"></div></div></div>
+  <div class="vote" id="vote"><span id="voteText">粉丝投票：Lan Ya 华服 0/30</span><div class="track"><div class="fill" id="voteFill"></div></div></div>
 </div>
 
 <div id="confirm" class="hidden">
-  <p id="confirmText">粉丝投票：想看你换上「毛绒怪兽」！</p>
+  <p id="confirmText">粉丝投票：想看你换上「Lan Ya 华服」！</p>
   <button class="yes" id="yes">换上</button><button class="no" id="no">下次吧</button>
 </div>
 
@@ -70,8 +71,8 @@
 
 <div id="start">
   <div>
-    <h1>❄️ 冬日怪兽直播间</h1>
-    <p>观众送雪花，雪会积在你的帽兜、肩膀和挂件上。<br>摇头把雪甩掉，张嘴发出怪兽咆哮。<br>屏幕挂件小怪兽会学你的表情，替你感谢送礼的观众。</p>
+    <h1>❄️ 冬日小龙直播间</h1>
+    <p>观众送雪花，雪会积在你的龙角帽兜、肩膀和挂件上。<br>摇头把雪甩掉，张嘴发出龙吟。<br>屏幕挂件小龙会学你的表情，替你感谢送礼的观众。</p>
     <button id="go" disabled>加载中…</button>
     <small>画面只在本机处理，不上传 · 无摄像头可用 <a href="?mock=1&debug=1" style="color:#fff">演示模式</a></small>
     <div id="err"></div>

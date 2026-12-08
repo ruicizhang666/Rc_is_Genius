@@ -1,4 +1,4 @@
-// 冬日怪兽直播间 — AR Demo
+// 冬日小龙直播间 — AR Demo
 // MediaPipe Face Landmarker（关键点 + blendshape）驱动 Canvas 2D 贴图与粒子物理。
 // 所有视觉素材由 manifest.json 配置；缺图时自动画占位框，方便边设计边联调。
 
@@ -70,7 +70,7 @@ async function loadAssets() {
   const r = await fetch("manifest.json", { cache: "no-cache" });
   M = await r.json();
   const paths = [];
-  for (const o of M.outfits) for (const part of [o.hood, o.collar]) if (part) paths.push(part.src, part.roar);
+  for (const o of M.outfits) for (const part of [o.hood, o.collar]) if (part) paths.push(part.src, part.roar, ...(part.layers || []).map((l) => l.src));
   paths.push(M.mascot.idle, M.mascot.blink, M.mascot.happy, M.mascot.roar, ...Object.values(M.gifts));
   await Promise.all(paths.map(loadImg));
 }
@@ -180,7 +180,7 @@ function detectShake(now) {
 function fireShake(now, dir) {
   SHAKE.last = now; SHAKE.reversals = [];
   chips.shake.classList.add("on"); setTimeout(() => chips.shake.classList.remove("on"), 500);
-  if (parts.head) fling(parts.head, dir);
+  if (parts.head) { fling(parts.head, dir); kickSwing(parts.head, dir * 5); }
   if (parts.collar) fling(parts.collar, dir);
   setTimeout(() => { mascot.shakeT = 0.7; }, 250);              // 挂件稍后模仿摇头
   setTimeout(() => fling(parts.mascot, -dir), 520);
@@ -190,7 +190,9 @@ function fireShake(now, dir) {
 // 部件 = 一张贴在锚点上的图（可无图）+ 一条积雪曲线。坐标换算：图片比例坐标 (u,v) ↔ 屏幕坐标。
 function makePart(spec) {
   const list = Array.isArray(spec.snow) ? spec.snow : spec.snow ? [spec.snow] : [];  // 一个部件可以有多条积雪线（如挂件的头顶 + 后背）
-  return { spec, ax: 0, ay: 0, w: 1, h: 1, ang: 0, surfs: list.map((sn) => ({ sn, pile: new Float32Array(CFG.bins), spill: 0 })), visible: false };
+  return { spec, ax: 0, ay: 0, w: 1, h: 1, ang: 0, vx: 0, vy: 0, accX: 0, init: false,
+    layers: (spec.layers || []).map((l) => ({ l, th: 0, om: 0 })),   // 分层素材 + 每层的摆动状态
+    surfs: list.map((sn) => ({ sn, pile: new Float32Array(CFG.bins), spill: 0 })), visible: false };
 }
 const parts = { head: null, collar: null, mascot: null };
 let outfit = null;
@@ -217,12 +219,32 @@ function layoutParts(dt) {
     if (!pt) continue;
     pt.visible = !!ok; if (!ok) continue;
     pt.w = c.faceW * pt.spec.width; pt.h = pt.w * aspect(pt);
+    const px = pt.ax, py = pt.ay;
     if (key === "head") { pt.ax = c.topX; pt.ay = c.topY; pt.ang = c.roll; }
     else { pt.ax = c.chinX; pt.ay = c.chinY; pt.ang = c.roll * 0.4; }
+    // 锚点加速度（世界坐标 → 部件局部 x），用来驱动耳片/胡须的惯性摆动
+    if (pt.init && dt > 0) {
+      const vx = (pt.ax - px) / dt, vy = (pt.ay - py) / dt, ax = (vx - pt.vx) / dt, ay = (vy - pt.vy) / dt;
+      pt.accX = pt.accX * 0.5 + (ax * Math.cos(pt.ang) + ay * Math.sin(pt.ang)) * 0.5; pt.vx = vx; pt.vy = vy;
+    }
+    pt.init = true;
   }
   const mp = parts.mascot, sz = M.mascot.size * Math.min(1, W / 420);
   mp.w = sz * mascot.scale; mp.h = mp.w * aspect(mp); mp.ax = mascot.x; mp.ay = mascot.y; mp.ang = mascot.rot; mp.visible = true;
 }
+
+// 弹簧摆：θ'' = -k(θ - θ静止) - 阻尼·θ' - 惯性增益·(局部加速度/脸宽)。θ静止 抵消头部倾斜，让耳片始终下垂
+function updateSwing(pt, dt) {
+  if (!pt || !pt.visible) return;
+  const F = pt.w / pt.spec.width;
+  for (const L of pt.layers) {
+    const sw = L.l.swing; if (!sw) continue;
+    const rest = -pt.ang * (sw.hang ?? 1);
+    const acc = -sw.k * (L.th - rest) - sw.damp * L.om + sw.gain * clamp(pt.accX / F, -400, 400);   // 头往右加速 → 下摆向左甩（顺时针为正）
+    L.om += acc * dt; L.th = clamp(L.th + L.om * dt, -1.2, 1.2);
+  }
+}
+function kickSwing(pt, amount) { if (pt) for (const L of pt.layers) if (L.l.swing) L.om += amount * rand(0.7, 1.3); }
 
 function collideSnow(p) {
   for (const pt of [parts.head, parts.collar, parts.mascot]) {
@@ -289,7 +311,7 @@ function setOutfit(id) {
   punch(0.08);
 }
 
-// ---------------- 挂件小怪兽 ----------------
+// ---------------- 挂件小龙 ----------------
 const mascot = { x: 0, y: 0, baseY: 0, jy: 0, jv: 0, rot: 0, shakeT: 0, roarT: 0, scale: 1, bubble: null, bubbleT: 0 };
 const FANS = ["小鹿酱", "雪球球", "Kiki", "阿橙", "momo", "七七", "Leo", "糯米团"];
 function say(text) { mascot.bubble = text; mascot.bubbleT = 2.0; }
@@ -376,7 +398,7 @@ function onGesture(k) {
     const dx = p.x - c.mouthX, dy = p.y - c.mouthY, d = Math.hypot(dx, dy) || 1, f = 1100 * Math.max(0, 1 - d / (Math.max(W, H) * 0.7));
     p.vx += (dx / d) * f; p.vy += (dy / d) * f; p.noStick = Math.max(p.noStick, 0.4);
   }
-  punch(0.06);
+  punch(0.06); kickSwing(parts.head, 7);
   setTimeout(() => { mascot.roarT = 0.8; rings.push({ x: mascot.x, y: mascot.y, r: 30, life: 0, small: true }); }, 180);
 }
 
@@ -416,6 +438,7 @@ function step(dt) {
     p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
   }
   relax(parts.head); relax(parts.collar); relax(parts.mascot);
+  updateSwing(parts.head, dt); updateSwing(parts.collar, dt);
 
   for (let i = rings.length - 1; i >= 0; i--) if ((rings[i].life += dt) > 0.6) rings.splice(i, 1);
 }
@@ -429,7 +452,16 @@ function drawPart(pt, label, roaring) {
   if (!pt || !pt.visible) return;
   withPart(pt);
   const x0 = -pt.spec.anchorX * pt.w, y0 = -pt.spec.anchorY * pt.h, im = partImage(pt, roaring);
-  if (im) ctx.drawImage(im, x0, y0, pt.w, pt.h);
+  if (pt.layers.length) {                              // 分层素材：逐层按挂点、轴心、摆角绘制
+    const F = pt.w / pt.spec.width, c0 = Math.cos(pt.ang) * DPR, s0 = Math.sin(pt.ang) * DPR;
+    for (const L of pt.layers) {
+      const l = L.l, li = img(l.src), w = l.w * F, h = li ? w * li.height / li.width : w;
+      const a = (l.rot || 0) + L.th, ca = Math.cos(a), sa = Math.sin(a), tx = l.at[0] * F, ty = l.at[1] * F;
+      ctx.setTransform(c0 * ca - s0 * sa, s0 * ca + c0 * sa, -(c0 * sa + s0 * ca), -s0 * sa + c0 * ca, (pt.ax * DPR) + c0 * tx - s0 * ty, (pt.ay * DPR) + s0 * tx + c0 * ty);
+      if (li) ctx.drawImage(li, -l.pivot[0] * w, -l.pivot[1] * h, w, h);
+    }
+    withPart(pt);
+  } else if (im) ctx.drawImage(im, x0, y0, pt.w, pt.h);
   else if (pt.spec.src) {                              // 素材缺失：占位框
     ctx.setLineDash([6, 5]); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.fillStyle = "rgba(255,255,255,.12)";
     ctx.beginPath(); ctx.roundRect(x0, y0, pt.w, pt.h, 18); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
@@ -469,7 +501,7 @@ function drawMascot() {
   const x0 = -pt.spec.anchorX * pt.w, y0 = -pt.spec.anchorY * pt.h;
   const im = img(m[mood]) || img(m.idle);
   if (im) ctx.drawImage(im, x0, y0, pt.w, pt.h);
-  else {                                               // 占位小怪兽（中性造型，等你的设计稿替换）
+  else {                                               // 占位挂件（素材缺失时显示）
     const w = pt.w, h = pt.h;
     ctx.fillStyle = "#e9dcc9"; ctx.beginPath(); ctx.ellipse(0, h * 0.08, w * 0.4, h * 0.38, 0, 0, 6.283); ctx.fill();
     ctx.fillStyle = "#2b2230";
@@ -531,7 +563,7 @@ function render() {
     const im = img(M.gifts.sleigh), bob = Math.sin(s.t * 6) * 6;
     if (im) { const w = 220, h = (im.height / im.width) * w; ctx.drawImage(im, s.x - w / 2, s.y - h / 2 + bob, w, h); }
     else { ctx.drawImage(SPR.deer, s.x + 40, s.y - 30 + bob, 56, 56); ctx.drawImage(SPR.santa, s.x - 40, s.y - 26 + bob, 64, 64);
-      ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.font = "10px -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.fillText("gift_sleigh.png 待上传", s.x, s.y + 48 + bob); }
+    }
   }
 
   drawMascot();
@@ -663,7 +695,7 @@ function begin() {
 }
 function initScene() {
   parts.mascot = makePart({ anchorX: 0.5, anchorY: 0.5, snow: M.mascot.snow, aspect: M.mascot.aspect ?? 1, snowGain: M.mascot.snowGain ?? 1 });
-  outfit = M.outfits[0]; parts.head = outfit.hood ? makePart(outfit.hood) : null; parts.collar = outfit.collar ? makePart(outfit.collar) : null;
+  outfit = M.outfits.find((o) => o.id === params.get("outfit")) || M.outfits[0]; parts.head = outfit.hood ? makePart(outfit.hood) : null; parts.collar = outfit.collar ? makePart(outfit.collar) : null;
   renderPicker(); updateVote();
 }
 
