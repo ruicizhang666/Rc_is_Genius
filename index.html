@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>冬日怪兽直播间 · AR Demo</title>
+<style>
+  :root { color-scheme: dark; --pink: #fe2c55; --cyan: #25f4ee; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #000; overflow: hidden; font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif; color: #fff; -webkit-tap-highlight-color: transparent; }
+  #stage { position: fixed; inset: 0; transform-origin: 50% 45%; }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #vignette { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(0,0,0,.65) 100%); }
+  .hud { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; font: 11px/1.5 ui-monospace, Menlo, monospace; background: rgba(0,0,0,.45); padding: 6px 10px; border-radius: 8px; white-space: pre; z-index: 5; }
+  .guide { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; z-index: 5; }
+  .chip { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.22); transition: background .15s, transform .15s; }
+  .chip.on { background: var(--pink); border-color: var(--pink); transform: scale(1.06); }
+  .bar { position: fixed; left: 12px; right: 12px; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 8px; align-items: center; z-index: 6; }
+  .bar button { font-size: 13px; padding: 9px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.3); background: rgba(0,0,0,.55); color: #fff; cursor: pointer; white-space: nowrap; }
+  .bar button:active { transform: scale(.96); }
+  .vote { flex: 1; min-width: 0; font-size: 11px; background: rgba(0,0,0,.55); border-radius: 12px; padding: 6px 10px; }
+  .vote .track { height: 5px; background: rgba(255,255,255,.2); border-radius: 3px; margin-top: 4px; overflow: hidden; }
+  .vote .fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--cyan), var(--pink)); transition: width .3s; }
+  .tag { font-size: 10px; opacity: .6; margin-right: 4px; }
+  #confirm { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: rgba(20,10,20,.92); border: 1px solid var(--pink); border-radius: 16px; padding: 12px 14px; z-index: 8; text-align: center; width: min(320px, calc(100% - 24px)); }
+  #confirm p { font-size: 14px; margin-bottom: 10px; }
+  #confirm button { font-size: 14px; padding: 8px 18px; border-radius: 999px; border: 0; margin: 0 4px; cursor: pointer; }
+  #confirm .yes { background: var(--pink); color: #fff; } #confirm .no { background: rgba(255,255,255,.15); color: #fff; }
+  #picker { position: fixed; right: 12px; bottom: 84px; background: rgba(15,15,20,.92); border-radius: 14px; padding: 10px; z-index: 8; display: flex; flex-direction: column; gap: 6px; min-width: 150px; }
+  #picker b { font-size: 12px; opacity: .7; font-weight: 500; }
+  #picker button { font-size: 14px; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: transparent; color: #fff; text-align: left; cursor: pointer; }
+  #picker button.cur { border-color: var(--pink); background: rgba(254,44,85,.2); }
+  #start { position: fixed; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #12243f, #000 70%); z-index: 10; text-align: center; padding: 24px; }
+  #start h1 { font-size: 26px; margin-bottom: 8px; }
+  #start p { opacity: .78; font-size: 14px; line-height: 1.7; margin-bottom: 20px; max-width: 360px; }
+  #start button { font-size: 16px; padding: 12px 28px; border-radius: 999px; border: 0; background: var(--pink); color: #fff; font-weight: 600; cursor: pointer; }
+  #start button:disabled { opacity: .5; cursor: wait; }
+  #start small { display: block; margin-top: 14px; opacity: .55; font-size: 12px; }
+  #err { color: #ff8a8a; margin-top: 12px; font-size: 13px; max-width: 360px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="video" playsinline muted></video>
+  <canvas id="fx"></canvas>
+  <div id="vignette"></div>
+</div>
+
+<div class="hud hidden" id="hud"></div>
+<div class="guide hidden" id="guide">
+  <div class="chip" data-k="shake">↔️ 摇头 · 甩掉积雪</div>
+  <div class="chip" data-k="roar">😮 张嘴吼 · 怪兽咆哮</div>
+  <div class="chip" data-k="blink">😉 眨眼 / 😁 笑 · 挂件模仿</div>
+</div>
+
+<div class="bar hidden" id="bar">
+  <button id="btnSnow"><span class="tag">观众</span>❄️ 雪花</button>
+  <button id="btnSleigh"><span class="tag">观众</span>🛷 雪橇</button>
+  <div class="vote" id="vote"><span id="voteText">粉丝投票：毛绒怪兽 0/30</span><div class="track"><div class="fill" id="voteFill"></div></div></div>
+</div>
+
+<div id="confirm" class="hidden">
+  <p id="confirmText">粉丝投票：想看你换上「毛绒怪兽」！</p>
+  <button class="yes" id="yes">换上</button><button class="no" id="no">下次吧</button>
+</div>
+
+<div id="picker" class="hidden"><b>点挂件换装（主播端）</b></div>
+
+<div id="start">
+  <div>
+    <h1>❄️ 冬日怪兽直播间</h1>
+    <p>观众送雪花，雪会积在你的帽兜、肩膀和挂件上。<br>摇头把雪甩掉，张嘴发出怪兽咆哮。<br>屏幕挂件小怪兽会学你的表情，替你感谢送礼的观众。</p>
+    <button id="go" disabled>加载中…</button>
+    <small>画面只在本机处理，不上传 · 无摄像头可用 <a href="?mock=1&debug=1" style="color:#fff">演示模式</a></small>
+    <div id="err"></div>
+  </div>
+</div>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

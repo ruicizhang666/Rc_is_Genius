@@ -1,0 +1,83 @@
+{
+  "_说明": "素材清单。换素材只需替换对应路径的 PNG，或修改这里的数值，不用改代码。width=相对脸宽的倍数；anchorX/anchorY=图片上哪个点对准锚点（帽兜→额头顶点，毛领→下巴）；snow=积雪线（x0~x1 左右范围，y 中间高度，arc 两端下垂量），均为相对图片宽高的比例 0~1；aspect=缺图时占位框的高宽比。",
+  "outfits": [
+    {
+      "id": "none",
+      "name": "原装",
+      "hood": {
+        "src": null,
+        "width": 2.0,
+        "anchorX": 0.5,
+        "anchorY": 0.62,
+        "snow": {
+          "x0": 0.28,
+          "x1": 0.72,
+          "y": 0.5,
+          "arc": 0.1
+        },
+        "aspect": 1.0
+      }
+    },
+    {
+      "id": "monster",
+      "name": "毛绒怪兽",
+      "votesNeeded": 30,
+      "hood": {
+        "src": "monster_hood.png",
+        "roar": "monster_hood_roar.png",
+        "width": 2.2,
+        "anchorX": 0.5,
+        "anchorY": 0.62,
+        "snow": {
+          "x0": 0.2,
+          "x1": 0.8,
+          "y": 0.32,
+          "arc": 0.16
+        },
+        "aspect": 1.0
+      },
+      "collar": {
+        "src": "monster_collar.png",
+        "width": 3.2,
+        "anchorX": 0.5,
+        "anchorY": 0.15,
+        "snow": {
+          "x0": 0.05,
+          "x1": 0.95,
+          "y": 0.45,
+          "arc": 0.14
+        },
+        "aspect": 0.5
+      }
+    }
+  ],
+  "mascot": {
+    "name": "小龙挂件",
+    "size": 210,
+    "idle": "mascot_idle.webp",
+    "blink": "mascot_blink.png",
+    "happy": "mascot_happy.png",
+    "roar": "mascot_roar.png",
+    "snow": [
+      {
+        "x0": 0.2,
+        "x1": 0.5,
+        "y": 0.17,
+        "arc": 0.06
+      },
+      {
+        "x0": 0.37,
+        "x1": 0.66,
+        "y": 0.575,
+        "arc": 0.09
+      }
+    ],
+    "aspect": 0.845,
+    "snowGain": 2.5
+  },
+  "gifts": {
+    "snowflake": "gift_snowflake.png",
+    "sleigh": "gift_sleigh.png",
+    "box": "gift_box.png"
+  }
+}
