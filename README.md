@@ -1,7 +1,10 @@
 # ❄️ 冬日小龙直播间 · 表情驱动 AR 礼物互动
 
-**Live Demo:** `https://<你的用户名>.github.io/gift-ar/`
-**无摄像头演示:** `…/?mock=1&debug=1`（合成人脸按脚本自动演示全部互动）
+**Live Demo:** https://ruicizhang666.github.io/Rc_is_Genius/
+
+**无摄像头演示:** https://ruicizhang666.github.io/Rc_is_Genius/?mock=1&debug=1 （合成人脸按脚本自动演示全部互动）
+
+**直接试华服:** https://ruicizhang666.github.io/Rc_is_Genius/?outfit=lanya2
 
 ## 玩法
 
